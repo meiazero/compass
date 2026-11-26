@@ -91,6 +91,21 @@ def test_density_ratio_is_one_constant_when_nothing_shifts() -> None:
     assert np.allclose(ratio, ratio[0])
 
 
+@pytest.mark.filterwarnings("error")
+def test_density_ratio_warns_nothing() -> None:
+    """A warning per fold, as LightGBM 4.6's predict_proba gave, floods the caller's log."""
+    rng = np.random.default_rng(0)
+    compass2d.calibration.density_ratio(
+        rng.normal(size=(40, 3)),
+        rng.normal(1.0, size=(40, 3)),
+        np.repeat(np.arange(4), 10),
+        np.repeat(np.arange(4), 10),
+        n_folds=2,
+        seed=0,
+        n_jobs=1,
+    )
+
+
 def test_density_ratio_refuses_a_fold_without_one_population() -> None:
     with pytest.raises(ValueError, match="lacks one population"):
         compass2d.calibration.density_ratio(

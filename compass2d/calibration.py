@@ -165,6 +165,9 @@ def density_ratio(
         classifier = lightgbm.LGBMClassifier(
             n_estimators=100, n_jobs=n_jobs, verbosity=-1, random_state=seed
         ).fit(features[train], labels[train])
-        probability = classifier.predict_proba(features[held_out])[:, 1]
+        # The booster's binary output is predict_proba's test column, without the scikit-learn
+        # check that LightGBM 4.6 trips on unnamed features. Its own check still refuses a
+        # wrong feature count.
+        probability = classifier.booster_.predict(features[held_out])
         ratio[held_out] = probability / (1 - probability + 1e-9) * n_calibration / n_test
     return ratio[: len(calibration_features)], ratio[len(calibration_features) :]
