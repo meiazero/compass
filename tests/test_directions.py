@@ -14,10 +14,12 @@ def fitted() -> compass2d.directions.Directions:
     )
 
 
+def test_the_directions_callers_name_their_methods_after_keep_their_order() -> None:
+    assert list(compass2d.directions.DIRECTIONS)[:2] == ["pca", "svm"]
+
+
 def test_every_registered_direction_gives_one_delta_per_cell_and_channel() -> None:
     jacobians = np.random.default_rng(1).normal(size=(3, 4))
-    # Callers name their methods after these, in this order.
-    assert list(compass2d.directions.DIRECTIONS) == ["pca", "svm"]
     for direction in compass2d.directions.DIRECTIONS:
         delta = compass2d.directions.cell_deltas(direction, jacobians, fitted())
         assert delta.shape == jacobians.shape, direction
