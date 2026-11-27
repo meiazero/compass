@@ -98,19 +98,42 @@ def fit_svm(
     return _scale(w if projection > 0 else -w)
 
 
-def cell_deltas(direction: str, jacobians: np.ndarray, fitted: Directions) -> np.ndarray:
-    """Per-cell channel-sized direction, (N, C).
+# A direction's per-cell delta, (N, C), from the cells' Jacobians and the fitted directions.
+Deltas = Callable[[np.ndarray, Directions], np.ndarray]
+DIRECTIONS: dict[str, Deltas] = {}
 
-    Upstream's delta_pca adds the PCA mean back through inverse_transform on uncentered Jacobians,
-    so PCA stays defined on empty cells whose Jacobian is zero. The paper's V V^T J / ||.||_2 has
-    no mean term and would be NaN there.
+
+def register_direction(name: str) -> Callable[[Deltas], Deltas]:
+    def add(deltas: Deltas) -> Deltas:
+        if name in DIRECTIONS:
+            raise ValueError(f"direction {name!r} is registered twice")
+        DIRECTIONS[name] = deltas
+        return deltas
+
+    return add
+
+
+@register_direction("pca")
+def pca_deltas(jacobians: np.ndarray, fitted: Directions) -> np.ndarray:
+    """Upstream's delta_pca adds the PCA mean back through inverse_transform on uncentered
+    Jacobians, so PCA stays defined on empty cells whose Jacobian is zero. The paper's
+    V V^T J / ||.||_2 has no mean term and would be NaN there.
     """
-    if direction == "pca":
-        coefficients = jacobians @ fitted.pca_components.T
-        return _scale(coefficients @ fitted.pca_components + fitted.pca_mean)
-    if direction == "svm":
-        return np.broadcast_to(fitted.svm_w, jacobians.shape)
-    raise ValueError(f"unknown direction: {direction!r}")
+    coefficients = jacobians @ fitted.pca_components.T
+    return _scale(coefficients @ fitted.pca_components + fitted.pca_mean)
+
+
+@register_direction("svm")
+def svm_deltas(jacobians: np.ndarray, fitted: Directions) -> np.ndarray:
+    """One shared direction, the SVM normal, for every cell."""
+    return np.broadcast_to(fitted.svm_w, jacobians.shape)
+
+
+def cell_deltas(direction: str, jacobians: np.ndarray, fitted: Directions) -> np.ndarray:
+    """Per-cell channel-sized direction, (N, C), of the direction registered as `direction`."""
+    if direction not in DIRECTIONS:
+        raise ValueError(f"unknown direction: {direction!r}; known: {', '.join(DIRECTIONS)}")
+    return DIRECTIONS[direction](jacobians, fitted)
 
 
 def abs_cosine(first: np.ndarray, second: np.ndarray) -> float:
