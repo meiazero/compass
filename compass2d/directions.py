@@ -98,7 +98,6 @@ def fit_svm(
     return _scale(w if projection > 0 else -w)
 
 
-# A direction's per-cell delta, (N, C), from the cells' Jacobians and the fitted directions.
 Deltas = Callable[[np.ndarray, Directions], np.ndarray]
 DIRECTIONS: dict[str, Deltas] = {}
 
